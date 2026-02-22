@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GitHub Issue Automation Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: #2a2a3a;
+      --accent: #00e5a0;
+      --accent2: #7c6bff;
+      --accent3: #ff6b6b;
+      --text: #e8e8f0;
+      --muted: #6b6b88;
+      --font-mono: 'Space Mono', monospace;
+      --font-display: 'Syne', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background grid ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Glowing orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.15;
+    }
+    .orb1 { width: 600px; height: 600px; background: var(--accent2); top: -200px; right: -100px; animation: drift 12s ease-in-out infinite alternate; }
+    .orb2 { width: 400px; height: 400px; background: var(--accent); bottom: -100px; left: -100px; animation: drift 16s ease-in-out infinite alternate-reverse; }
+
+    @keyframes drift {
+      from { transform: translate(0, 0); }
+      to { transform: translate(40px, 30px); }
+    }
+
+    /* ── Layout ── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── NAV ── */
+    nav {
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+    nav .inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.4)} }
+
+    .nav-links { display: flex; gap: 2rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--accent); }
+
+    /* ── HERO ── */
+    .hero {
+      padding: 8rem 0 6rem;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.25);
+      color: var(--accent);
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.4rem 1rem;
+      border-radius: 2px;
+      margin-bottom: 2rem;
+      animation: fadeUp 0.6s ease both;
+    }
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 7vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+    .hero h1 span { color: var(--accent); }
+    .hero p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 540px;
+      margin: 0 auto 3rem;
+      line-height: 1.8;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.75rem;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { background: #00ffb3; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,229,160,0.3); }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+
+    /* ── DEMO TERMINAL ── */
+    .terminal-wrap {
+      margin: 4rem 0;
+      animation: fadeUp 0.6s 0.4s ease both;
+    }
+    .terminal {
+      background: #0d0d14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+    }
+    .terminal-bar {
+      background: #1a1a25;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .t-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .t-dot.red { background: #ff5f57; }
+    .t-dot.yellow { background: #febc2e; }
+    .t-dot.green { background: #28c840; }
+    .t-title { margin-left: auto; margin-right: auto; font-size: 0.75rem; color: var(--muted); }
+    .terminal-body { padding: 1.5rem; font-size: 0.8rem; line-height: 2; }
+    .t-line { display: flex; gap: 0.75rem; }
+    .t-prompt { color: var(--accent); flex-shrink: 0; }
+    .t-cmd { color: var(--text); }
+    .t-out { color: var(--muted); padding-left: 1.5rem; }
+    .t-green { color: var(--accent); }
+    .t-purple { color: var(--accent2); }
+    .t-red { color: var(--accent3); }
+    .t-yellow { color: #febc2e; }
+    .cursor { display: inline-block; width: 8px; height: 14px; background: var(--accent); animation: blink 1s infinite; vertical-align: middle; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    /* ── SECTION TITLE ── */
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+    .section-sub { color: var(--muted); font-size: 0.85rem; line-height: 1.7; margin-bottom: 3rem; }
+    .section { padding: 5rem 0; }
+
+    /* ── PIPELINE ── */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      overflow-x: auto;
+      padding-bottom: 1rem;
+      margin-bottom: 3rem;
+    }
+    .pipe-step {
+      flex-shrink: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 1.25rem 1.5rem;
+      border-radius: 4px;
+      text-align: center;
+      min-width: 140px;
+      transition: all 0.3s;
+      cursor: default;
+    }
+    .pipe-step:hover { border-color: var(--accent); transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,229,160,0.1); }
+    .pipe-step:hover .pipe-icon { color: var(--accent); }
+    .pipe-icon { font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--muted); transition: color 0.3s; }
+    .pipe-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .pipe-name { font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; margin-top: 0.2rem; }
+    .pipe-arrow { color: var(--border); font-size: 1.2rem; padding: 0 0.5rem; flex-shrink: 0; }
+
+    /* ── FEATURES GRID ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+    .feature-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2rem;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transform: scaleX(0);
+      transition: transform 0.3s;
+      transform-origin: left;
+    }
+    .feature-card:hover::before { transform: scaleX(1); }
+    .feature-card:hover { border-color: rgba(0,229,160,0.3); transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+    .feature-icon { font-size: 2rem; margin-bottom: 1rem; }
+    .feature-title { font-family: var(--font-display); font-weight: 700; font-size: 1rem; margin-bottom: 0.6rem; }
+    .feature-desc { color: var(--muted); font-size: 0.8rem; line-height: 1.8; }
+
+    /* ── USAGE SECTION ── */
+    .usage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    @media(max-width: 700px) { .usage-grid { grid-template-columns: 1fr; } }
+    .usage-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.75rem;
+    }
+    .usage-card h3 { font-family: var(--font-display); font-weight: 700; margin-bottom: 1rem; font-size: 1rem; }
+    .code-block {
+      background: #0a0a10;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.25rem;
+      font-size: 0.78rem;
+      line-height: 2;
+      overflow-x: auto;
+    }
+    .code-block .c-comment { color: var(--muted); }
+    .code-block .c-cmd { color: var(--accent); }
+    .code-block .c-flag { color: var(--accent2); }
+    .code-block .c-val { color: #febc2e; }
+
+    /* ── CLASSIFIER BADGES ── */
+    .badges { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+    .badge {
+      padding: 0.3rem 0.75rem;
+      border-radius: 2px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .badge-bug { background: rgba(255,107,107,0.15); color: var(--accent3); border: 1px solid rgba(255,107,107,0.3); }
+    .badge-feat { background: rgba(124,107,255,0.15); color: var(--accent2); border: 1px solid rgba(124,107,255,0.3); }
+    .badge-enh { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.25); }
+    .badge-q { background: rgba(254,188,46,0.1); color: #febc2e; border: 1px solid rgba(254,188,46,0.25); }
+    .badge-doc { background: rgba(100,180,255,0.1); color: #64b4ff; border: 1px solid rgba(100,180,255,0.25); }
+    .badge-inv { background: rgba(120,120,140,0.1); color: var(--muted); border: 1px solid var(--border); }
+
+    /* ── SETUP STEPS ── */
+    .steps { counter-reset: step; display: flex; flex-direction: column; gap: 1.25rem; }
+    .step {
+      display: flex;
+      gap: 1.25rem;
+      align-items: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.5rem;
+      transition: border-color 0.2s;
+    }
+    .step:hover { border-color: rgba(0,229,160,0.3); }
+    .step-num {
+      flex-shrink: 0;
+      width: 36px; height: 36px;
+      background: rgba(0,229,160,0.1);
+      border: 1px solid rgba(0,229,160,0.3);
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+    .step-content h4 { font-family: var(--font-display); font-weight: 700; margin-bottom: 0.4rem; }
+    .step-content p { color: var(--muted); font-size: 0.8rem; line-height: 1.7; }
+    .step-content code { background: rgba(0,229,160,0.08); color: var(--accent); padding: 0.1rem 0.4rem; border-radius: 2px; font-size: 0.78rem; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    footer span { color: var(--accent); }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    @media(max-width: 640px) {
+      .nav-links { display: none; }
+      .pipeline { gap: 0.25rem; }
+      .pipe-arrow { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="inner">
+    <div class="logo">
+      <span class="logo-dot"></span>
+      Issue<span style="color:var(--accent)">Agent</span>
+    </div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#usage">Usage</a>
+      <a href="#setup">Setup</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="container">
+  <section class="hero">
+    <div class="hero-badge">⚡ Powered by LangGraph + Groq</div>
+    <h1>GitHub Issue<br/><span>Automation</span> Agent</h1>
+    <p>Automatically fetch, analyze, classify, and respond to GitHub issues using AI. Save hours of maintainer work with one command.</p>
+    <div class="hero-actions">
+      <a href="#usage" class="btn btn-primary">▶ &nbsp;Run the Agent</a>
+      <a href="#setup" class="btn btn-outline">⚙ &nbsp;Setup Guide</a>
+    </div>
+  </section>
+
+  <!-- TERMINAL DEMO -->
+  <div class="terminal-wrap">
+    <div class="terminal">
+      <div class="terminal-bar">
+        <div class="t-dot red"></div>
+        <div class="t-dot yellow"></div>
+        <div class="t-dot green"></div>
+        <div class="t-title">bash — GitHub Issue Automation Agent</div>
+      </div>
+      <div class="terminal-body">
+        <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">python agent.py --repo microsoft/vscode --issues 100,101,102 --save</span></div>
+        <div class="t-line"><span class="t-out">Post response to GitHub? (y/n): <span class="t-green">n</span></span></div>
+        <br/>
+        <div class="t-line"><span class="t-out t-green">🔍 Analyzing issue #100 in microsoft/vscode...</span></div>
+        <div class="t-line"><span class="t-out">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</span></div>
+        <div class="t-line"><span class="t-out t-purple">📋 SUMMARY</span></div>
+        <div class="t-line"><span class="t-out">Problem: Broken GitHub link resulting in 404 error.</span></div>
+        <div class="t-line"><span class="t-out">Expected: Link should direct to valid repository.</span></div>
+        <div class="t-line"><span class="t-out t-yellow">🏷  CLASSIFICATION: <span class="t-red">BUG</span></span></div>
+        <div class="t-line"><span class="t-out t-green">🔖 SUGGESTED LABELS: bug, priority: medium, needs investigation</span></div>
+        <div class="t-line"><span class="t-out t-purple">🔍 SIMILAR ISSUES: #296867, #296866, #296865 found</span></div>
+        <div class="t-line"><span class="t-out t-green">💾 Report saved to: issue_report_microsoft_vscode_100.txt</span></div>
+        <br/>
+        <div class="t-line"><span class="t-out t-green">✅ All issues processed!</span></div>
+        <div class="t-line"><span class="t-prompt">$</span><span class="cursor"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <section class="section" id="pipeline">
+    <div class="section-title">Agent Pipeline</div>
+    <div class="section-sub">Each issue flows through 7 intelligent nodes in sequence.</div>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-icon">📥</div>
+        <div class="pipe-label">Node 1</div>
+        <div class="pipe-name">Fetch Issue</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">📋</div>
+        <div class="pipe-label">Node 2</div>
+        <div class="pipe-name">Summarize</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">🏷️</div>
+        <div class="pipe-label">Node 3</div>
+        <div class="pipe-name">Classify</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">💡</div>
+        <div class="pipe-label">Node 4</div>
+        <div class="pipe-name">Recommend</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">✉️</div>
+        <div class="pipe-label">Node 5</div>
+        <div class="pipe-name">Draft Reply</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">🔖</div>
+        <div class="pipe-label">Node 6</div>
+        <div class="pipe-name">Label</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">🔍</div>
+        <div class="pipe-label">Node 7</div>
+        <div class="pipe-name">Similar</div>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <div class="pipe-icon">🚀</div>
+        <div class="pipe-label">Node 8</div>
+        <div class="pipe-name">Post / Save</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="section-title">Features</div>
+    <div class="section-sub">Everything you need to automate GitHub issue management.</div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🤖</div>
+        <div class="feature-title">AI-Powered Analysis</div>
+        <div class="feature-desc">Uses Groq's llama-3.3-70b-versatile to deeply understand issues, providing structured summaries with problem, context, and expected behavior.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🏷️</div>
+        <div class="feature-title">Auto Classification</div>
+        <div class="feature-desc">Automatically classifies every issue into one of 6 categories. Labels are then suggested based on the content and priority.
+          <div class="badges">
+            <span class="badge badge-bug">Bug</span>
+            <span class="badge badge-feat">Feature</span>
+            <span class="badge badge-enh">Enhancement</span>
+            <span class="badge badge-q">Question</span>
+            <span class="badge badge-doc">Docs</span>
+            <span class="badge badge-inv">Invalid</span>
+          </div>
+        </div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <div class="feature-title">Similar Issue Detector</div>
+        <div class="feature-desc">Searches the repository for similar open and closed issues using keyword matching — helping maintainers spot duplicates instantly.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✉️</div>
+        <div class="feature-title">Draft Maintainer Reply</div>
+        <div class="feature-desc">Generates a professional, friendly GitHub comment draft ready to post. Acknowledges the issue, thanks the author, and outlines next steps.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📦</div>
+        <div class="feature-title">Multi-Issue Batch</div>
+        <div class="feature-desc">Process multiple issues in one run. Pass a comma-separated list of issue numbers and each one gets its own full analysis and report.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💾</div>
+        <div class="feature-title">Save Reports to File</div>
+        <div class="feature-desc">Exports a full `.txt` report per issue including summary, classification, labels, similar issues, recommendations, and draft response.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- USAGE -->
+  <section class="section" id="usage">
+    <div class="section-title">Usage</div>
+    <div class="section-sub">Run from your terminal with simple CLI flags.</div>
+    <div class="usage-grid">
+      <div class="usage-card">
+        <h3>Single Issue</h3>
+        <div class="code-block">
+          <span class="c-comment"># Analyze one issue and save report</span><br/>
+          <span class="c-cmd">python agent.py</span> <span class="c-flag">--repo</span> <span class="c-val">microsoft/vscode</span> <span class="c-flag">--issues</span> <span class="c-val">100</span> <span class="c-flag">--save</span>
+        </div>
+      </div>
+      <div class="usage-card">
+        <h3>Multiple Issues</h3>
+        <div class="code-block">
+          <span class="c-comment"># Analyze multiple issues at once</span><br/>
+          <span class="c-cmd">python agent.py</span> <span class="c-flag">--repo</span> <span class="c-val">owner/repo</span> <span class="c-flag">--issues</span> <span class="c-val">100,101,102</span> <span class="c-flag">--save</span>
+        </div>
+      </div>
+      <div class="usage-card">
+        <h3>Post to GitHub</h3>
+        <div class="code-block">
+          <span class="c-comment"># Post draft reply to YOUR repo</span><br/>
+          <span class="c-cmd">python agent.py</span> <span class="c-flag">--repo</span> <span class="c-val">you/your-repo</span> <span class="c-flag">--issues</span> <span class="c-val">1</span> <span class="c-flag">--post</span> <span class="c-flag">--save</span>
+        </div>
+      </div>
+      <div class="usage-card">
+        <h3>Interactive Mode</h3>
+        <div class="code-block">
+          <span class="c-comment"># No flags — prompts you for everything</span><br/>
+          <span class="c-cmd">python agent.py</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETUP -->
+  <section class="section" id="setup">
+    <div class="section-title">Setup Guide</div>
+    <div class="section-sub">Get running in under 5 minutes.</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <h4>Install Dependencies</h4>
+          <p>Run <code>pip install langgraph langchain-groq PyGithub python-dotenv</code> in your terminal.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <h4>Get Your Groq API Key</h4>
+          <p>Go to <code>console.groq.com</code> → create a free account → generate an API key. It's free with no credit card required.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <h4>Get Your GitHub Token</h4>
+          <p>GitHub → Settings → Developer Settings → Personal Access Tokens (Classic) → Generate new token → check <code>repo</code> scope → copy token.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <h4>Create Your .env File</h4>
+          <p>Create a <code>.env</code> file in the project folder and add: <code>GROQ_API_KEY=gsk_xxx</code> and <code>GITHUB_TOKEN=ghp_xxx</code></p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <h4>Run the Agent</h4>
+          <p>Execute <code>python agent.py --repo microsoft/vscode --issues 100 --save</code> and watch it work!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div>Built with <span>LangGraph</span> · <span>Groq</span> · <span>PyGitHub</span> · Python</div>
+  <div style="margin-top:0.5rem;color:#3a3a52">GitHub Issue Automation Agent</div>
+</footer>
+
+</body>
+</html>
